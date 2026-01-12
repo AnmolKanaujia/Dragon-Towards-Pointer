@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reptile Interactive Cursor</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            min-height: 100vh;
+            margin: 0;
+            background-color: #222;
+            color: #eee;
+        }
+
+        h1 {
+            color: #90EE90;
+            margin-top: 30px;
+        }
+
+        #canvas-container {
+            width: 80%;
+            max-width: 800px;
+            height: 400px;
+            background-color: #000;
+            border: 2px solid #fff;
+            margin-top: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #reptileCanvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .code-snippet-display {
+            background-color: #1a1a1a;
+            border: 1px solid #333;
+            padding: 15px;
+            margin-top: 40px;
+            width: 80%;
+            max-width: 800px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+            border-radius: 5px;
+        }
+
+        .code-snippet-display h2 {
+            color: #bbb;
+            margin-top: 0;
+        }
+
+        .code-snippet-display pre {
+            background-color: #0d0d0d;
+            padding: 10px;
+            overflow-x: auto;
+            border-radius: 3px;
+        }
+
+        .code-snippet-display code {
+            color: #ffffff;
+        }
+    </style>
+</head>
+<body>
+    <h1>Reptile Interactive Cursor</h1>
+    <div id="canvas-container">
+        <canvas id="reptileCanvas"></canvas>
+    </div>
+
+    <div class="code-snippet-display">
+        <h2>JavaScript Code Snippet</h2>
+        <pre><code>
+document.addEventListener("mousedown", function(event) {
+    if (event.button === 0) {
+        Input.mouse.left = true;
+    } else if (event.button === 1) {
+        Input.mouse.middle = true;
+    } else if (event.button === 2) {
+        Input.mouse.right = true;
+    }
+});
+        </code></pre>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('reptileCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Adjust canvas size to match container and for drawing
+        function resizeCanvas() {
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas(); // Initial resize
+
+        // Input tracking object
+        const Input = {
+            mouse: {
+                x: 0,
+                y: 0,
+                left: false,
+                middle: false,
+                right: false
+            }
+        };
+
+        // Update mouse coordinates
+        document.addEventListener("mousemove", function(event) {
+            const rect = canvas.getBoundingClientRect();
+            Input.mouse.x = event.clientX - rect.left;
+            Input.mouse.y = event.clientY - rect.top;
+        });
+
+        // Mouse button state
+        document.addEventListener("mousedown", function(event) {
+            if (event.button === 0) { // Left button
+                Input.mouse.left = true;
+            } else if (event.button === 1) { // Middle button
+                Input.mouse.middle = true;
+            } else if (event.button === 2) { // Right button
+                Input.mouse.right = true;
+            }
+        });
+
+        document.addEventListener("mouseup", function(event) {
+            if (event.button === 0) {
+                Input.mouse.left = false;
+            } else if (event.button === 1) {
+                Input.mouse.middle = false;
+            } else if (event.button === 2) {
+                Input.mouse.right = false;
+            }
+        });
+
+        // Reptile Drawing Logic
+        let reptileSegments = [];
+        const numSegments = 30;
+        const segmentLength = 10;
+        const headSize = 15;
+        const tailLength = 50;
+
+        function initializeReptile() {
+            reptileSegments = [];
+            let currentX = canvas.width / 2;
+            let currentY = canvas.height / 2;
+
+            // Head
+            reptileSegments.push({ x: currentX, y: currentY, type: 'head' });
+            currentX += headSize;
+
+            // Body segments
+            for (let i = 0; i < numSegments; i++) {
+                reptileSegments.push({ x: currentX, y: currentY, type: 'body' });
+                currentX += segmentLength;
+            }
+
+            // Tail
+            reptileSegments.push({ x: currentX + tailLength, y: currentY, type: 'tail' });
+        }
+
+        function updateReptile() {
+            if (reptileSegments.length === 0) {
+                initializeReptile();
+            }
+
+            // Move the head towards the mouse
+            const head = reptileSegments[0];
+            const dx = Input.mouse.x - head.x;
+            const dy = Input.mouse.y - head.y;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+
+            if (dist > 5) { // Only move if mouse is not too close
+                head.x += dx * 0.05; // Adjust speed
+                head.y += dy * 0.05;
+            }
+
+            // Make body segments follow the previous one
+            for (let i = 1; i < reptileSegments.length; i++) {
+                const currentSegment = reptileSegments[i];
+                const prevSegment = reptileSegments[i - 1];
+
+                const segment_dx = prevSegment.x - currentSegment.x;
+                const segment_dy = prevSegment.y - currentSegment.y;
+                const currentSegmentDist = Math.sqrt(segment_dx * segment_dx + segment_dy * segment_dy);
+
+                // Normalize direction vector
+                const dirX = segment_dx / currentSegmentDist;
+                const dirY = segment_dy / currentSegmentDist;
+
+                // Place the current segment at a fixed distance behind the previous
+                if (currentSegment.type === 'body') {
+                    currentSegment.x = prevSegment.x - dirX * segmentLength;
+                    currentSegment.y = prevSegment.y - dirY * segmentLength;
+                } else if (currentSegment.type === 'tail') {
+                    currentSegment.x = prevSegment.x - dirX * tailLength;
+                    currentSegment.y = prevSegment.y - dirY * tailLength;
+                }
+            }
+        }
+
+        function drawReptile() {
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.lineWidth = 1;
+
+            if (reptileSegments.length > 1) {
+                ctx.beginPath();
+                ctx.moveTo(reptileSegments[0].x, reptileSegments[0].y);
+                for (let i = 1; i < reptileSegments.length; i++) {
+                    ctx.lineTo(reptileSegments[i].x, reptileSegments[i].y);
+                }
+                ctx.stroke();
+            }
+
+            // Draw joints
+            ctx.fillStyle = '#FFFFFF';
+            for (let i = 0; i < reptileSegments.length; i++) {
+                ctx.beginPath();
+                ctx.arc(reptileSegments[i].x, reptileSegments[i].y, 2, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        // Game loop / Animation loop
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            updateReptile();
+            drawReptile();
+
+            // Draw the cursor (a small dot for visualization)
+            ctx.fillStyle = 'red';
+            ctx.beginPath();
+            ctx.arc(Input.mouse.x, Input.mouse.y, 3, 0, Math.PI * 2);
+            ctx.fill();
+
+            requestAnimationFrame(animate);
+        }
+
+        // Start the animation
+        initializeReptile();
+        animate();
+    </script>
+</body>
+</html>
